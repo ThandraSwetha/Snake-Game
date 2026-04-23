@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Snake & Ladders</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            --board-bg: rgba(255, 255, 255, 0.8);
+            --cell-border: rgba(0,0,0,0.05);
+            --text-color: #2d3436;
+            --accent-color: #6c5ce7;
+        }
+
+        /* THEMES */
+        body.theme-snow {
+            --bg-gradient: linear-gradient(180deg, #e0f2fe 0%, #f8fafc 100%);
+            --board-bg: rgba(255, 255, 255, 0.9);
+            --accent-color: #38bdf8;
+        }
+        body.theme-holi {
+            --bg-gradient: linear-gradient(45deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%);
+            --board-bg: rgba(255, 255, 255, 0.7);
+            --accent-color: #f06292;
+        }
+        body.theme-jungle {
+            --bg-gradient: linear-gradient(135deg, #134e4a 0%, #064e3b 100%);
+            --board-bg: rgba(255, 255, 255, 0.85);
+            --accent-color: #10b981;
+            --text-color: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-gradient);
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        /* Glassmorphism Panel */
+        .game-container {
+            position: relative;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
+            max-width: 95vw;
+            max-height: 95vh;
+        }
+
+        /* The Board */
+        .board-wrapper {
+            position: relative;
+            width: min(70vh, 90vw);
+            aspect-ratio: 1 / 1;
+            background: var(--board-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 8px solid rgba(255,255,255,0.5);
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            position: relative;
+            border: 1px solid var(--cell-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(10px, 1.5vh, 16px);
+            font-weight: 600;
+            color: rgba(0,0,0,0.3);
+            transition: background 0.3s;
+        }
+
+        .cell:nth-child(even) { background: rgba(0,0,0,0.02); }
+
+        /* Overlays (Snakes and Ladders) */
+        .overlay-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Players */
+        .player {
+            position: absolute;
+            width: 7%;
+            height: 7%;
+            border-radius: 50%;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid white;
+        }
+
+        .player-1 { background: linear-gradient(135deg, #ff416c, #ff4b2b); }
+        .player-2 { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+        
+        .active-player-glow {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+
+        /* Controls */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            width: 100%;
+            justify-content: space-around;
+        }
+
+        .dice-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #dice {
+            width: 60px;
+            height: 60px;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            transition: transform 0.2s, background 0.2s;
+            color: #333;
+        }
+
+        #dice:active { transform: scale(0.9); }
+        #dice.rolling { animation: roll 0.5s infinite; }
+
+        @keyframes roll {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(90deg) scale(1.1); }
+            50% { transform: rotate(180deg); }
+            75% { transform: rotate(270deg) scale(1.1); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary { background: var(--accent-color); color: white; }
+        .btn-secondary { background: rgba(255,255,255,0.2); color: var(--text-color); }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        /* Status UI */
+        .status-panel {
+            text-align: center;
+            color: var(--text-color);
+            margin-bottom: 10px;
+        }
+
+        #ai-status {
+            font-size: 0.8rem;
+            font-style: italic;
+            height: 1.2rem;
+            color: var(--accent-color);
+        }
+
+        /* Particle Systems */
+        #particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #f00;
+            animation: confetti-fall 3s linear forwards;
+        }
+
+        @keyframes confetti-fall {
+            to { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            animation: zoomIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes zoomIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        
+        .snake-line { stroke: #e74c3c; stroke-width: 4; stroke-linecap: round; fill: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2)); }
+        .ladder-line { stroke: #f1c40f; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2)); }
+    </style>
+</head>
+<body class="theme-snow">
+
+    <div id="particles-container"></div>
+
+    <div class="game-container">
+        <div class="status-panel">
+            <h1 class="text-2xl font-bold tracking-tight">Snakes & Ladders</h1>
+            <div id="turn-display" class="font-semibold opacity-80 mt-1">Player 1's Turn</div>
+            <div id="ai-status"></div>
+        </div>
+
+        <div class="board-wrapper">
+            <div id="board"></div>
+            <svg id="game-svg" class="overlay-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            <div id="p1" class="player player-1 active-player-glow"></div>
+            <div id="p2" class="player player-2"></div>
+        </div>
+
+        <div class="controls">
+            <div class="flex flex-col items-center gap-2">
+                <div class="flex gap-2">
+                    <button class="btn btn-secondary text-xs" onclick="setTheme('snow')"><i class="fas fa-snowflake"></i> Snow</button>
+                    <button class="btn btn-secondary text-xs" onclick="setTheme('holi')"><i class="fas fa-palette"></i> Holi</button>
+                    <button class="btn btn-secondary text-xs" onclick="setTheme('jungle')"><i class="fas fa-leaf"></i> Jungle</button>
+                </div>
+                <div class="flex gap-2 mt-2">
+                    <button id="mute-btn" class="btn btn-secondary" onclick="toggleMute()">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                    <button class="btn btn-secondary" onclick="resetGame()">
+                        <i class="fas fa-redo"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <div class="dice-container">
+                <div id="dice" onclick="rollDice()">
+                    <i class="fas fa-dice-one"></i>
+                </div>
+                <span class="text-xs font-bold uppercase tracking-widest opacity-60">Tap to Roll</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="win-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="win-message" class="text-4xl font-extrabold mb-4 text-gray-800">🎉 YOU WIN!</h2>
+            <p class="text-gray-600 mb-6">Congratulations! You've conquered the board.</p>
+            <button class="btn btn-primary w-full justify-center text-lg py-3" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Game Constants & Configuration
+        const BOARD_SIZE = 10;
+        const CELL_COUNT = BOARD_SIZE * BOARD_SIZE;
+        const snakes = { 99: 7, 92: 35, 73: 15, 64: 60, 52: 29, 46: 5, 49: 11, 89: 68 };
+        const ladders = { 2: 38, 8: 31, 13: 44, 21: 42, 28: 84, 51: 67, 71: 91, 80: 98 };
+
+        let p1Pos = 1;
+        let p2Pos = 1;
+        let currentPlayer = 1;
+        let isRolling = false;
+        let isMuted = false;
+        let isAiTurn = false;
+
+        // Audio Management
+        const sounds = {
+            roll: new Audio('https://assets.mixkit.co/active_storage/sfx/2004/2004-preview.mp3'),
+            move: new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3'),
+            snake: new Audio('https://assets.mixkit.co/active_storage/sfx/131/131-preview.mp3'),
+            ladder: new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'),
+            win: new Audio('https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3')
+        };
+
+        function playSound(name) {
+            if (!isMuted) {
+                sounds[name].currentTime = 0;
+                sounds[name].play().catch(e => {});
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').innerHTML = isMuted ? '<i class="fas fa-volume-mute"></i>' : '<i class="fas fa-volume-up"></i>';
+        }
+
+        // Initialize Board
+        function initBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            // Create cells from 100 down to 1
+            for (let r = BOARD_SIZE - 1; r >= 0; r--) {
+                if (r % 2 === 1) { // Left to Right
+                    for (let c = 0; c < BOARD_SIZE; c++) createCell(r, c);
+                } else { // Right to Left
+                    for (let c = BOARD_SIZE - 1; c >= 0; c--) createCell(r, c);
+                }
+            }
+
+            drawOverlays();
+            updatePlayerPositions(false);
+        }
+
+        function createCell(row, col) {
+            const num = (row * BOARD_SIZE) + (col + 1);
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.id = `cell-${num}`;
+            cell.innerHTML = `<span>${num}</span>`;
+            document.getElementById('board').appendChild(cell);
+        }
+
+        function getCellCoords(num) {
+            const row = Math.floor((num - 1) / BOARD_SIZE);
+            let col = (num - 1) % BOARD_SIZE;
+            
+            // Handle boustrophedon (snake-like) pattern
+            if (row % 2 === 1) col = (BOARD_SIZE - 1) - col;
+            
+            // SVG coordinate space is 1000x1000
+            // Bottom-up: row 0 is the bottom row
+            const x = (col * 100) + 50;
+            const y = 950 - (row * 100);
+            return { x, y };
+        }
+
+        function drawOverlays() {
+            const svg = document.getElementById('game-svg');
+            svg.innerHTML = '';
+
+            // Draw Ladders
+            for (let [start, end] of Object.entries(ladders)) {
+                const s = getCellCoords(parseInt(start));
+                const e = getCellCoords(parseInt(end));
+                
+                const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                
+                // Main rails
+                const railL = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                railL.setAttribute("x1", s.x - 15); railL.setAttribute("y1", s.y);
+                railL.setAttribute("x2", e.x - 15); railL.setAttribute("y2", e.y);
+                railL.setAttribute("class", "ladder-line");
+                
+                const railR = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                railR.setAttribute("x1", s.x + 15); railR.setAttribute("y1", s.y);
+                railR.setAttribute("x2", e.x + 15); railR.setAttribute("y2", e.y);
+                railR.setAttribute("class", "ladder-line");
+
+                group.appendChild(railL);
+                group.appendChild(railR);
+
+                // Steps
+                const steps = 5;
+                for (let i = 1; i < steps; i++) {
+                    const step = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    const t = i / steps;
+                    const x1 = (s.x - 15) * (1-t) + (e.x - 15) * t;
+                    const y1 = s.y * (1-t) + e.y * t;
+                    const x2 = (s.x + 15) * (1-t) + (e.x + 15) * t;
+                    const y2 = s.y * (1-t) + e.y * t;
+                    step.setAttribute("x1", x1); step.setAttribute("y1", y1);
+                    step.setAttribute("x2", x2); step.setAttribute("y2", y2);
+                    step.setAttribute("class", "ladder-line");
+                    step.setAttribute("style", "stroke-width: 3");
+                    group.appendChild(step);
+                }
+                svg.appendChild(group);
+            }
+
+            // Draw Snakes
+            for (let [start, end] of Object.entries(snakes)) {
+                const s = getCellCoords(parseInt(start));
+                const e = getCellCoords(parseInt(end));
+                
+                const snake = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                const cp1x = s.x + (Math.random() * 100 - 50);
+                const cp1y = (s.y + e.y) / 2;
+                
+                const d = `M ${s.x} ${s.y} Q ${cp1x} ${cp1y} ${e.x} ${e.y}`;
+                snake.setAttribute("d", d);
+                snake.setAttribute("class", "snake-line");
+                svg.appendChild(snake);
+                
+                // Add an eye/head
+                const head = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                head.setAttribute("cx", s.x); head.setAttribute("cy", s.y);
+                head.setAttribute("r", 8); head.setAttribute("fill", "#c0392b");
+                svg.appendChild(head);
+            }
+        }
+
+        // Gameplay Logic
+        async function rollDice() {
+            if (isRolling || isAiTurn) return;
+            
+            isRolling = true;
+            const dice = document.getElementById('dice');
+            dice.classList.add('rolling');
+            playSound('roll');
+
+            // Animation delay
+            await new Promise(r => setTimeout(r, 600));
+            
+            const rollValue = Math.floor(Math.random() * 6) + 1;
+            const diceIcons = ['one', 'two', 'three', 'four', 'five', 'six'];
+            dice.innerHTML = `<i class="fas fa-dice-${diceIcons[rollValue - 1]}"></i>`;
+            dice.classList.remove('rolling');
+
+            await movePlayer(currentPlayer, rollValue);
+            
+            if (p1Pos === 100 || p2Pos === 100) {
+                showWinner(currentPlayer);
+                return;
+            }
+
+            // Switch Player
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateTurnUI();
+            isRolling = false;
+
+            // AI Turn Logic
+            if (currentPlayer === 2) {
+                isAiTurn = true;
+                document.getElementById('ai-status').innerText = "Computer is thinking...";
+                await new Promise(r => setTimeout(r, 1500));
+                document.getElementById('ai-status').innerText = "";
+                isAiTurn = false;
+                rollDice();
+            }
+        }
+
+        async function movePlayer(player, steps) {
+            let currentPos = player === 1 ? p1Pos : p2Pos;
+            const targetPos = Math.min(currentPos + steps, 100);
+
+            // Step by step move
+            while (currentPos < targetPos) {
+                currentPos++;
+                if (player === 1) p1Pos = currentPos; else p2Pos = currentPos;
+                updatePlayerPositions(true);
+                playSound('move');
+                await new Promise(r => setTimeout(r, 250));
+            }
+
+            // Check for snake/ladder
+            if (snakes[currentPos]) {
+                await new Promise(r => setTimeout(r, 400));
+                playSound('snake');
+                currentPos = snakes[currentPos];
+                if (player === 1) p1Pos = currentPos; else p2Pos = currentPos;
+                updatePlayerPositions(true);
+            } else if (ladders[currentPos]) {
+                await new Promise(r => setTimeout(r, 400));
+                playSound('ladder');
+                currentPos = ladders[currentPos];
+                if (player === 1) p1Pos = currentPos; else p2Pos = currentPos;
+                updatePlayerPositions(true);
+            }
+        }
+
+        function updatePlayerPositions(animate) {
+            const p1 = document.getElementById('p1');
+            const p2 = document.getElementById('p2');
+            
+            const c1 = getCellCoords(p1Pos);
+            const c2 = getCellCoords(p2Pos);
+
+            // Slightly offset if on same square
+            const offset = (p1Pos === p2Pos) ? 15 : 0;
+
+            // Map SVG 1000px scale back to actual container %
+            p1.style.left = `${c1.x / 10}%`;
+            p1.style.top = `${c1.y / 10}%`;
+            p1.style.transform = `translate(-50%, -50%) translateX(${-offset}px)`;
+
+            p2.style.left = `${c2.x / 10}%`;
+            p2.style.top = `${c2.y / 10}%`;
+            p2.style.transform = `translate(-50%, -50%) translateX(${offset}px)`;
+        }
+
+        function updateTurnUI() {
+            const p1 = document.getElementById('p1');
+            const p2 = document.getElementById('p2');
+            const display = document.getElementById('turn-display');
+
+            p1.classList.toggle('active-player-glow', currentPlayer === 1);
+            p2.classList.toggle('active-player-glow', currentPlayer === 2);
+            
+            display.innerText = currentPlayer === 1 ? "Player 1's Turn" : "Computer's Turn";
+            display.style.color = currentPlayer === 1 ? "#ff416c" : "#4facfe";
+        }
+
+        function resetGame() {
+            p1Pos = 1;
+            p2Pos = 1;
+            currentPlayer = 1;
+            isRolling = false;
+            isAiTurn = false;
+            document.getElementById('win-modal').style.display = 'none';
+            document.getElementById('ai-status').innerText = "";
+            updateTurnUI();
+            updatePlayerPositions(false);
+            initBoard();
+        }
+
+        function showWinner(player) {
+            playSound('win');
+            const modal = document.getElementById('win-modal');
+            const msg = document.getElementById('win-message');
+            msg.innerText = player === 1 ? "🎉 YOU WIN!" : "🤖 AI WINS!";
+            modal.style.display = 'flex';
+            spawnConfetti();
+        }
+
+        function spawnConfetti() {
+            const container = document.getElementById('particles-container');
+            for (let i = 0; i < 50; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 50%)`;
+                c.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(c);
+                setTimeout(() => c.remove(), 5000);
+            }
+        }
+
+        // Theme Management
+        function setTheme(theme) {
+            document.body.className = `theme-${theme}`;
+            
+            const container = document.getElementById('particles-container');
+            container.innerHTML = '';
+            
+            if (theme === 'snow') {
+                createSnow();
+            } else if (theme === 'jungle') {
+                createLeaves();
+            }
+        }
+
+        function createSnow() {
+            const container = document.getElementById('particles-container');
+            for (let i = 0; i < 30; i++) {
+                const s = document.createElement('div');
+                s.innerHTML = '❄';
+                s.style.position = 'absolute';
+                s.style.color = 'white';
+                s.style.left = Math.random() * 100 + 'vw';
+                s.style.fontSize = (Math.random() * 10 + 10) + 'px';
+                s.style.opacity = Math.random();
+                s.style.top = '-20px';
+                s.style.animation = `confetti-fall ${Math.random() * 5 + 5}s linear infinite`;
+                s.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(s);
+            }
+        }
+
+        function createLeaves() {
+            const container = document.getElementById('particles-container');
+            for (let i = 0; i < 15; i++) {
+                const s = document.createElement('div');
+                s.innerHTML = '🍃';
+                s.style.position = 'absolute';
+                s.style.left = Math.random() * 100 + 'vw';
+                s.style.fontSize = (Math.random() * 15 + 10) + 'px';
+                s.style.top = '-20px';
+                s.style.animation = `confetti-fall ${Math.random() * 8 + 5}s linear infinite`;
+                container.appendChild(s);
+            }
+        }
+
+        window.onload = () => {
+            initBoard();
+            setTheme('snow');
+        };
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            updatePlayerPositions(false);
+        });
+    </script>
+</body>
+</html>
